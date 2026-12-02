@@ -290,6 +290,25 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:13px;z-index:60;animation:up .2s}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== ログイン ===== */
+.auth{position:fixed;inset:0;z-index:100;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:24px;padding-top:calc(24px + env(safe-area-inset-top,0px));overflow:auto}
+.auth[hidden]{display:none}
+.auth .box{width:100%;max-width:380px}
+.auth .eyebrow{font-size:12px;color:var(--sub);letter-spacing:.12em;text-align:center}
+.auth h1{font-family:var(--f-disp);font-weight:800;font-size:30px;text-align:center;margin:4px 0 22px;letter-spacing:.04em}
+.auth .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line2);border-radius:12px;padding:4px;margin-bottom:16px}
+.auth .seg button{border:0;background:none;padding:10px;border-radius:9px;font:inherit;font-weight:700;color:var(--sub);cursor:pointer}
+.auth .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.auth label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 6px}
+.auth input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px 14px;font:inherit;font-size:16px}
+.auth input:focus{outline:2px solid var(--ai-2);outline-offset:1px}
+.auth .hint{font-size:12px;color:var(--sub);margin-top:6px}
+.auth .err{color:var(--ng);font-size:13px;min-height:1.4em;margin:12px 0 4px}
+.auth .btn:disabled{opacity:.6}
+.acct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:-2px 2px 10px}
+.acct b{color:var(--ink)}
+.acct .sync{flex:1}
+.acct button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
 </style>
 
 <div class="app" id="app"></div>
@@ -724,6 +743,151 @@ function showResult(res,o){
 }
 
 setTab('home');
+</script>
+
+<div class="auth" id="auth" hidden><form class="box" id="authForm" novalidate>
+  <div class="eyebrow">KOBUN TANGO 315</div>
+  <h1>古文単語315</h1>
+  <div class="seg"><button type="button" data-m="in" class="on">ログイン</button><button type="button" data-m="up">新規登録</button></div>
+  <label for="authId">ID</label>
+  <input id="authId" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+  <div class="hint">半角英数字・_・- で3〜20文字</div>
+  <label for="authPw">パスワード</label>
+  <input id="authPw" type="password" autocomplete="current-password" required>
+  <div class="hint" id="pwHint" hidden>6文字以上</div>
+  <div class="err" id="authErr" role="alert"></div>
+  <button class="btn pri" id="authBtn" type="submit">ログイン</button>
+</form></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===== Supabase ログイン・学習記録の同期 ===== */
+(()=>{
+const SB_URL='https://vjragitztbvjctakkojv.supabase.co';
+const SB_KEY='sb_publishable_8uFxzZW5H216HNsNex7C4w_8JkK9j-0';
+const DOMAIN='users.kobun315.app';            // ID を Supabase Auth 用のメール形式に変換するためのダミードメイン
+const KEYS=['k315_known','k315_act','k315_step','k315_cfg'];
+const OWNER='k315_owner', STAMP='k315_stamp'; // この端末の記録の持ち主と最終更新時刻
+const authEl=$('#auth'), form=$('#authForm'), idIn=$('#authId'), pwIn=$('#authPw'), errEl=$('#authErr'), btn=$('#authBtn');
+const ls=localStorage;
+let mode='in', user=null, pushT=null, syncState='';
+
+if(!window.supabase){ // ライブラリを読めない（オフライン等）
+  if(ls.getItem(OWNER)) return; // 以前ログインした端末なら記録はそのまま使える
+  authEl.hidden=false; errEl.textContent='サーバーに接続できません。通信環境を確認して再読み込みしてください。'; btn.disabled=true; return;
+}
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'k315_auth'}});
+const idOf=u=>(u?.email||'').split('@')[0];
+
+/* --- 端末 ⇔ クラウド --- */
+const readLocal=()=>{const d={};for(const k of KEYS){const v=ls.getItem(k);if(v!=null)try{d[k]=JSON.parse(v)}catch(e){}}return d;};
+const writeLocal=d=>{for(const k of KEYS){ if(d[k]===undefined) ls.removeItem(k); else ls.setItem(k,JSON.stringify(d[k])); }};
+const clearLocal=()=>{for(const k of [...KEYS,OWNER,STAMP]) ls.removeItem(k);};
+function merge(a,b){ // この端末で初めてログインしたとき、端末の記録とクラウドの記録を合わせる
+  const o={...b,...a};
+  o.k315_known=[...new Set([...(a.k315_known||[]),...(b.k315_known||[])])];
+  if(a.k315_act||b.k315_act){const x=a.k315_act||{days:[]},y=b.k315_act||{days:[]};
+    o.k315_act={...y,...x,days:[...new Set([...(y.days||[]),...(x.days||[])])]};
+    if(x.date===y.date) o.k315_act.n=Math.max(x.n||0,y.n||0);}
+  if(a.k315_step||b.k315_step){const x=a.k315_step||{round:1,cleared:{}},y=b.k315_step||{round:1,cleared:{}},c={};
+    for(const r of new Set([...Object.keys(x.cleared||{}),...Object.keys(y.cleared||{})])){
+      c[r]={};const cx=(x.cleared||{})[r]||{},cy=(y.cleared||{})[r]||{};
+      for(const s of new Set([...Object.keys(cx),...Object.keys(cy)])) c[r][s]=Math.max(cx[s]??0,cy[s]??0);}
+    o.k315_step={round:Math.max(x.round||1,y.round||1),cleared:c};}
+  return o;
+}
+function applyState(){ // メインスクリプトの状態を読み直して再描画
+  known=new Set(LS.get('k315_known',[]));
+  act=LS.get('k315_act',{days:[],date:'',n:0});
+  prog=LS.get('k315_step',{round:1,cleared:{}}); viewRound=prog.round;
+  Object.assign(cfg,LS.get('k315_cfg',{}));
+  if(!app.classList.contains('focus')) setTab(tab);
+}
+async function push(){
+  if(!user) return; clearTimeout(pushT); pushT=null; setSync('保存中…');
+  const {error}=await sb.from('k315_progress').upsert({user_id:user.id,data:readLocal(),updated_at:ls.getItem(STAMP)||new Date().toISOString()});
+  setSync(error?'未保存（オフライン）':'保存済み');
+  if(error) pushT=setTimeout(push,30000);
+}
+const schedulePush=()=>{ clearTimeout(pushT); pushT=setTimeout(push,1500); };
+async function pull(){
+  if(!user) return; setSync('同期中…');
+  const {data,error}=await sb.from('k315_progress').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+  if(error){ setSync('オフライン'); return; }
+  const mine=ls.getItem(OWNER)===user.id, stamp=ls.getItem(STAMP);
+  let needPush=false;
+  if(!data) needPush=true;                                   // クラウドに記録なし → 端末の記録を保存
+  else if(!mine){ writeLocal(merge(readLocal(),data.data)); ls.removeItem(STAMP); needPush=true; }
+  else if(!stamp||new Date(data.updated_at)>new Date(stamp)){ writeLocal(data.data); ls.setItem(STAMP,data.updated_at); } // クラウドの方が新しい
+  else if(new Date(data.updated_at)<new Date(stamp)) needPush=true; // 端末の方が新しい
+  ls.setItem(OWNER,user.id);
+  if(!ls.getItem(STAMP)) ls.setItem(STAMP,new Date().toISOString());
+  applyState();
+  if(needPush) await push(); else setSync('保存済み');
+}
+
+/* LS.set をフックして、学習記録が変わるたびにクラウドへ保存 */
+const origSet=LS.set.bind(LS);
+LS.set=(k,v)=>{ origSet(k,v); if(user&&KEYS.includes(k)){ ls.setItem(STAMP,new Date().toISOString()); schedulePush(); } };
+document.addEventListener('visibilitychange',()=>{
+  if(!user) return;
+  if(document.visibilityState==='hidden'){ if(pushT) push(); }
+  else if(!pushT) pull();
+});
+
+/* --- ホーム画面のアカウント表示 --- */
+function setSync(s){ syncState=s; const e=$('#acctSync'); if(e) e.textContent=s; }
+const origHome=renderHome;
+renderHome=function(){
+  origHome();
+  if(!user) return;
+  const bar=document.createElement('div'); bar.className='acct';
+  bar.innerHTML=`<span>ID: <b>${esc(idOf(user))}</b></span><span class="sync" id="acctSync">${esc(syncState)}</span><button type="button" id="logout">ログアウト</button>`;
+  app.querySelector('.lh').after(bar);
+  $('#logout').onclick=logout;
+};
+async function logout(){
+  if(!confirm('ログアウトしますか？\n（学習記録はクラウドに保存されています）')) return;
+  if(pushT) await push();
+  await sb.auth.signOut(); user=null; clearLocal(); applyState(); showAuth();
+}
+
+/* --- ログイン画面 --- */
+function setMode(m){
+  mode=m; $$('.auth .seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  btn.textContent=m==='in'?'ログイン':'登録してはじめる';
+  pwIn.autocomplete=m==='in'?'current-password':'new-password';
+  $('#pwHint').hidden=m==='in'; errEl.textContent='';
+}
+$$('.auth .seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+function showAuth(){ authEl.hidden=false; pwIn.value=''; setMode('in'); }
+const MSG={'Invalid login credentials':'IDまたはパスワードが違います','user_already_exists':'このIDはすでに使われています','invalid_username':'IDは半角英数字・_・- で3〜20文字にしてください','weak_password':'パスワードは6〜72文字にしてください'};
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const id=idIn.value.trim().toLowerCase(), pw=pwIn.value;
+  if(!/^[a-z0-9_-]{3,20}$/.test(id)){ errEl.textContent='IDは半角英数字・_・- で3〜20文字にしてください'; return; }
+  if(pw.length<6){ errEl.textContent='パスワードは6文字以上にしてください'; return; }
+  btn.disabled=true; errEl.textContent='';
+  const cred={email:`${id}@${DOMAIN}`,password:pw};
+  if(mode==='up'){ // メール確認なしで ID アカウントを作る（DB 関数 k315_create_account）
+    const {error}=await sb.rpc('k315_create_account',{p_username:id,p_password:pw});
+    if(error){ btn.disabled=false; errEl.textContent=MSG[error.message]||'エラー：'+error.message; return; }
+  }
+  const {data,error}=await sb.auth.signInWithPassword(cred);
+  btn.disabled=false;
+  if(error){ errEl.textContent=MSG[error.message]||'エラー：'+error.message; return; }
+  if(!data.session) errEl.textContent='ログインできませんでした';
+};
+
+sb.auth.onAuthStateChange((ev,session)=>{
+  const u=session?.user||null;
+  if(u&&(!user||user.id!==u.id)){
+    if(ls.getItem(OWNER)&&ls.getItem(OWNER)!==u.id) clearLocal(); // 別の人の記録は引き継がない
+    user=u; authEl.hidden=true; setTimeout(pull,0);
+  }
+});
+sb.auth.getSession().then(({data})=>{ if(!data.session) showAuth(); });
+})();
 </script>
 
 </html>
