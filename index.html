@@ -91,7 +91,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .cont .ct .v{font-family:var(--f-disp);font-size:19px;font-weight:700;line-height:1.35}
 .cont .ct .s{font-size:12px;color:var(--sub)}
 .sec-t{font-size:12px;color:var(--sub);letter-spacing:.14em;margin:24px 2px 8px}
-.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.modes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.mode{min-height:0!important}
+.mode.wk .mi{background:var(--ng-soft);color:var(--ng)}
+.wkhero{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:14px;display:flex;gap:16px;align-items:center}
+.wkhero .big{font-family:var(--f-disp);font-size:40px;font-weight:700;color:var(--ng);line-height:1;white-space:nowrap}
+.wkhero .big small{font-size:14px;color:var(--sub);margin-left:3px;font-family:inherit}
+.wkhero p{margin:0;font-size:12.5px;color:var(--sub);line-height:1.7}
+.node.weak .nb{background:var(--ng);color:#fff;box-shadow:0 6px 0 color-mix(in srgb,var(--ng) 60%,#000 40%)}
+.wlist{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 14px;margin-top:10px}
+.wlist .r{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line2)}
+.wlist .r:first-child{border-top:0}
+.wlist .rw{font-weight:700;font-family:var(--f-disp)}
+.wlist .rm{font-size:12.5px;color:var(--sub);overflow-wrap:anywhere}
+.pips{display:flex;gap:3px}.pips i{width:7px;height:7px;border-radius:50%;background:var(--ng)}.pips i.o{background:var(--line)}
+.wround{display:flex;align-items:center;gap:10px;margin-top:18px}.wround .k{font-size:11px;letter-spacing:.12em;color:var(--sub)}.wround b{font-family:var(--f-disp);font-size:20px;flex:1}.wround .uc{font-size:12.5px;font-weight:700;color:var(--ng);background:var(--ng-soft);border-radius:99px;padding:3px 10px}
+.revtag{font-size:11px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.wempty{text-align:center;padding:40px 16px;color:var(--sub);font-size:13.5px;line-height:1.8}
+.wempty .ic{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center}.wempty .ic svg{width:30px;height:30px}
 .mode{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:10px;min-height:120px}
 .mode .mi{width:38px;height:38px;border-radius:11px;background:var(--ai-soft);color:var(--ai);display:grid;place-items:center}
 .mode .mi svg{width:20px;height:20px}
@@ -105,7 +122,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 /* ---------- tab bar ---------- */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-.tabbar .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
 .tab{background:none;border:0;padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--sub);cursor:pointer}
 .tab svg{width:22px;height:22px}
 .tab.on{color:var(--ai);font-weight:700}
@@ -315,6 +332,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <nav class="tabbar" id="tabbar"><div class="in">
   <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</button>
   <button class="tab" data-tab="step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4v-4h4v-4h4V8h4"/><circle cx="20" cy="4" r="1.5"/></svg>ステップ</button>
+  <button class="tab" data-tab="weak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>苦手</button>
   <button class="tab" data-tab="test"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M9 4a2 2 0 0 0-2 2H5v15h14V6h-2a2 2 0 0 0-2-2M8.5 13l2.5 2.5 4.5-5"/></svg>テスト</button>
   <button class="tab" data-tab="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v13"/></svg>カード</button>
   <button class="tab" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h2M4 12h2M4 19h2M10 5h10M10 12h10M10 19h10"/></svg>一覧</button>
@@ -331,6 +349,7 @@ const meanLines=m=>esc(m).replace(/ ([②-⑩])/g,'\n$1').replace(/　(Ｂ|Ｃ)/
 const fmtM=m=>meanLines(m).join('<br>');
 const fmtTime=s=>{s=Math.ceil(s);const m=Math.floor(s/60),r=s%60;return m?`${m}分${r?r+'秒':''}`:`${r}秒`;};
 const ICON={
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
   close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
@@ -375,7 +394,17 @@ function streak(){
   for(;;){const k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); if(set.has(k)){n++;d.setDate(d.getDate()-1);} else break;}
   return n;
 }
-function mark(r,ok){ if(ok) known.add(r.id); else known.delete(r.id); LS.set('k315_known',[...known]); logStudy(); }
+/* 苦手：テストで間違える／カードで「まだ」→苦手に入る。テストで2回正解すると卒業 */
+const WEAK_LV=2;
+let weak=LS.get('k315_weak',{});
+const saveWeak=()=>LS.set('k315_weak',weak);
+function weakHit(r,ok,src){
+  const v=weak[r.id]||0;
+  if(!ok) weak[r.id]=src==='card'?Math.max(v,1):WEAK_LV;
+  else if(v&&src==='quiz'){ if(v<=1) delete weak[r.id]; else weak[r.id]=v-1; }
+  else return; saveWeak();
+}
+function mark(r,ok,src){ if(ok) known.add(r.id); else known.delete(r.id); LS.set('k315_known',[...known]); weakHit(r,ok,src||'quiz'); logStudy(); }
 function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1800); }
 
 /* ===== ステップアップ定義 ===== */
@@ -431,7 +460,7 @@ function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 function setTab(t){
   stopTimer(); tab=t; app.classList.remove('focus'); $('#tabbar').hidden=false;
   $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ({home:renderHome,step:renderStep,test:()=>renderSetup('test'),card:()=>renderSetup('card'),list:renderList})[t]();
+  ({home:renderHome,step:renderStep,weak:renderWeak,test:()=>renderSetup('test'),card:()=>renderSetup('card'),list:renderList})[t]();
   window.scrollTo(0,0);
 }
 function focusMode(){ stopTimer(); app.classList.add('focus'); $('#tabbar').hidden=true; window.scrollTo(0,0); }
@@ -465,6 +494,7 @@ function renderHome(){
   <div class="modes">
     <button class="mode" data-go="test"><span class="mi">${ICON.test}</span><b>テスト</b><span>範囲を選んで4択</span></button>
     <button class="mode" data-go="card"><span class="mi">${ICON.card}</span><b>暗記カード</b><span>スワイプで仕分け</span></button>
+    <button class="mode wk" data-go="weak"><span class="mi">${ICON.target}</span><b>苦手${weakItems().length?` <span class="num" style="color:var(--ng);font-size:13px">${weakItems().length}語</span>`:''}</b><span>間違えた語だけのステージ</span></button>
     <button class="mode" data-go="list"><span class="mi">${ICON.list}</span><b>単語一覧</b><span>掲載順に確認</span></button>
   </div>
   <div class="sec-t">今日の一語</div>
@@ -528,6 +558,114 @@ function runStage(i){
     showResult(res,{title:st.name,clear,note,again:()=>runStage(i),exit:()=>setTab('step'),
       next:clear?(last?()=>{viewRound=prog.round;setTab('step');}:()=>{setTab('step');openSheet(i+1);}):null,
       nextLabel:last?'次の周へ':'次のステージへ'});
+  }});
+}
+
+/* --- 苦手ステージ（周回つき） ---
+   周の始めに「その周の出題語」を固定する：今の苦手な語＋前の周で苦手から外れた語（復習）。
+   10語ずつのステージを順にクリアすると次の周へ。復習で正解し続けた語は次の周からは出ない。 */
+const WCHUNK=10;
+const byOrder=ids=>{const s=new Set(ids);return DATA.filter(r=>s.has(r.id));};
+function weakItems(){ return DATA.filter(r=>weak[r.id]); }
+let wprog=Object.assign({round:1,ids:[],rev:[],cleared:{}},LS.get('k315_wprog',{}));
+const saveWprog=()=>LS.set('k315_wprog',wprog);
+// まだ1つもクリアしていない周には、新しく苦手になった語を足していく
+function syncWround(){
+  if(Object.keys(wprog.cleared).length) return;
+  const have=new Set(wprog.ids), add=weakItems().filter(r=>!have.has(r.id)).map(r=>r.id);
+  if(add.length){ wprog.ids=byOrder([...wprog.ids,...add]).map(r=>r.id); saveWprog(); }
+}
+const WCH=['第一章 最重要語','第二章 重要語','敬語の章','慣用句の章'];
+const wChap=r=>{const g=gmap[r.g]; if(g.head.t==='慣') return 3; return g.pos<=163.5?0:g.pos<=289.5?1:2;};
+// ステージ表：章ごとに10語ずつ → 章末テスト（2ステージ以上の章）→ 最後に総まとめ
+function weakStages(){
+  const w=byOrder(wprog.ids),out=[]; let used=0;
+  WCH.forEach((name,c)=>{ const cw=w.filter(r=>wChap(r)===c); if(!cw.length) return; used++;
+    const k=Math.ceil(cw.length/WCHUNK),size=Math.ceil(cw.length/k);
+    for(let i=0;i<k;i++) out.push({grp:name,name:name.replace(/ .*|の章/,'')+' '+(i+1),items:cw.slice(i*size,(i+1)*size)});
+    if(k>=2) out.push({grp:name,name:'章末テスト',exam:true,items:cw,n:Math.min(cw.length,20)}); });
+  if(out.length>=3) out.push({grp:'総まとめ',name:'総まとめテスト',exam:true,items:w,n:Math.min(w.length,30)});
+  return out;
+}
+const wStrict=()=>weakItems().length<10;
+const wNeed=n=>wStrict()?n:Math.ceil(n*CLEAR_RATE);
+const wCount=st=>st.exam?st.n:st.items.length;
+const wPick=st=>shuffle(st.items.slice()).slice(0,wCount(st));
+function wState(i){ if(wprog.cleared[i]!==undefined) return 'cleared'; if(i===0||wprog.cleared[i-1]!==undefined) return 'open'; return 'locked'; }
+function nextWround(){
+  const rev=new Set(wprog.rev), nowWeak=new Set(weakItems().map(r=>r.id));
+  const graduated=wprog.ids.filter(id=>!nowWeak.has(id)&&!rev.has(id)); // この周で卒業した語→次の周で復習
+  wprog={round:wprog.round+1,ids:byOrder([...nowWeak,...graduated]).map(r=>r.id),rev:graduated.filter(id=>!nowWeak.has(id)),cleared:{}};
+  saveWprog();
+}
+const wNo=x=>x.t==='見'?x.no:(x.t==='慣'?'':(headOf(x).no||''));
+const wLabel=it=>{const a=wNo(it[0]),b=wNo(it[it.length-1]);if(a===''&&b==='')return '慣用句';if(a===b||b==='')return 'No.'+a;if(a==='')return '〜No.'+b;return 'No.'+a+'〜'+b;};
+function renderWeak(){
+  syncWround();
+  const w=weakItems(),stg=weakStages(),rev=new Set(wprog.rev),inRound=new Set(wprog.ids);
+  const pending=w.filter(r=>!inRound.has(r.id)).length, done=stg.filter((_,i)=>wprog.cleared[i]!==undefined).length, ni=stg.findIndex((_,i)=>wState(i)==='open');
+  let html=`<div class="lh"><div class="grow"><div class="eyebrow">WEAK WORDS</div><h1>苦手ステージ</h1></div></div>
+  <div class="wkhero"><div class="big num">${w.length}<small>語</small></div><p>テストで間違えた語、カードで「まだ」にした語が入ります。<b>テストで2回正解</b>すると苦手から外れます。全ステージをクリアすると次の周へ。<b>2周目からは外れた語も復習</b>に出ます。</p></div>`;
+  if(!stg.length){
+    app.innerHTML=html+`<div class="wempty"><div class="ic">${ICON.check}</div>今は苦手な語がありません。<br>ステップアップやテストで間違えた語が、ここに自動で入ります。</div>`;
+    return;
+  }
+  html+=`${w.length?`<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="wAll">${ICON.play}全部テスト ${Math.min(w.length,40)}問</button><button class="btn" id="wCard">${ICON.card}全部カード</button></div>`:''}
+  <div class="wround"><span class="k">ROUND ${wprog.round}</span><b>苦手 ${wprog.round}周目</b><span class="uc num">${done}/${stg.length}クリア</span></div>
+  <div class="rnote">${wprog.round===1?'1周目：今の苦手な語を10語ずつ出題します。':`${wprog.round}周目：苦手な語＋前の周で外れた語<b>${rev.size}語</b>（復習）を出題します。`}クリア条件は1問2.5秒・${wStrict()?'<b>全問正解</b>（苦手が10語未満）':'8割正解（苦手が10語を切ると全問正解）'}。${pending?`<br>この周を始めた後に苦手になった<b>${pending}語</b>は次の周に入ります。`:''}苦手が0語になるまで周が続きます。</div>`;
+  let lastG='',k=0;
+  stg.forEach((S,i)=>{ const it=S.items;
+    if(S.grp!==lastG){ const inG=stg.filter(x=>x.grp===S.grp),dn=inG.filter(x=>wprog.cleared[stg.indexOf(x)]!==undefined).length;
+      html+=(lastG?'</div>':'')+`<div class="unit"><div class="ut"><div class="k">${S.grp==='総まとめ'?'FINAL':'WEAK'}</div><div class="v">${esc(S.grp)}</div></div><span class="uc num">${dn}/${inG.length}</span></div><div class="path">`; lastG=S.grp;k=0; }
+    const off=[0,-60,-90,-60,0,60,90,60][k%8],st=wState(i),rv=it.filter(r=>rev.has(r.id)).length; k++;
+    const icon=st==='locked'?ICON.lock:st==='cleared'?(S.exam?ICON.star:ICON.check):(S.exam?ICON.star:ICON.target);
+    html+=`<div class="node-row"><button class="node ${st==='open'?'weak':st}${S.exam?' exam':''}${i===ni?' current':''}" data-i="${i}" style="transform:translateX(${off}px)">${i===ni?'<span class="here">ここから</span>':''}${st==='cleared'?`<span class="best num">${wprog.cleared[i]}%</span>`:''}<span class="nb">${icon}</span><span class="nl">${esc(S.name)}<small>${S.exam?`${wCount(S)}問`:`${esc(wLabel(it))}・${it.length}語`}${rv&&!S.exam?`（復習${rv}）`:''}</small></span></button></div>`; });
+  html+=`</div>`;
+  const list=byOrder([...w.map(r=>r.id),...wprog.rev]);
+  html+=`<div class="sec-t">この周の語（掲載順）</div><div class="wlist">${list.map(r=>`<div class="r"><span class="rw">${esc(r.w)}</span><span class="rm">${esc(r.m)}</span>${weak[r.id]?`<span class="pips" title="あと${weak[r.id]}回正解で外れる">${Array.from({length:WEAK_LV},(_,j)=>`<i class="${j<weak[r.id]?'':'o'}"></i>`).join('')}</span>`:'<span class="revtag">復習</span>'}</div>`).join('')}</div>
+  <button class="btn" id="wClr" style="margin-top:14px">苦手リストと周回をリセット</button>`;
+  app.innerHTML=html;
+  $$('#app .node').forEach(b=>b.onclick=()=>{const i=+b.dataset.i; if(wState(i)==='locked'){toast('前のステージをクリアすると解放されます');return;} openWeakSheet(i);});
+  if(w.length){
+    $('#wAll').onclick=()=>runWeak(shuffle(w.slice()).slice(0,40),'苦手 全部',-1);
+    $('#wCard').onclick=()=>startCards(w,{title:'苦手カード',shuffle:true,forward:true,exit:()=>setTab('weak'),next:()=>runWeak(shuffle(weakItems()).slice(0,40),'苦手 全部',-1),nextLabel:'テストに挑戦'});
+  }
+  $('#wClr').onclick=()=>{ if(confirm('苦手リストと周回をリセットしますか？')){weak={};saveWeak();wprog={round:1,ids:[],rev:[],cleared:{}};saveWprog();renderWeak();} };
+  const cur=$('.node.current'); if(cur&&done) setTimeout(()=>cur.scrollIntoView({block:'center',behavior:'smooth'}),60);
+}
+function openWeakSheet(i){
+  const S=weakStages()[i]; if(!S) return; const it=S.items, n=wCount(S), best=wprog.cleared[i];
+  const sc=document.createElement('div'); sc.className='scrim';
+  sc.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(S.name)}"><div class="grab"></div>
+    <div class="k">苦手 ${wprog.round}周目・${esc(S.grp)}</div><h2>${esc(S.name)}</h2>
+    <div class="facts"><div class="fact"><div class="v num">${n}</div><div class="k">問題数</div></div><div class="fact"><div class="v">${fmtTime(n*SEC)}</div><div class="k">制限時間</div></div><div class="fact"><div class="v num">${wNeed(n)}</div><div class="k">${wStrict()?'全問正解':'合格ライン'}</div></div></div>
+    <p style="font-size:13px;color:var(--sub);margin:0 0 14px;line-height:1.7">${S.exam?`この章の苦手${it.length}語からランダムに${n}問出題します。`:it.map(r=>esc(r.w)).join('・')}${best!==undefined?`<br>ベスト記録：${best}%`:''}</p>
+    <button class="btn pri" id="sGo">${ICON.play}テストを始める</button>
+    <button class="btn" id="sCard">${ICON.card}先にカードで覚える（${it.length}語）</button></div>`;
+  document.body.appendChild(sc);
+  const close=()=>sc.remove(); sc.onclick=e=>{if(e.target===sc)close();};
+  sc.querySelector('#sGo').onclick=()=>{close();runWeak(wPick(S),S.name,i);};
+  sc.querySelector('#sCard').onclick=()=>{close();startCards(it,{title:S.name+'・予習',shuffle:!!S.exam,forward:true,exit:()=>setTab('weak'),next:()=>runWeak(wPick(S),S.name,i),nextLabel:'テストに挑戦'});};
+}
+function runWeak(items,title,si){
+  if(!items.length){setTab('weak');return;}
+  const round=wprog.round, need=wNeed(items.length), was=new Set(items.filter(r=>weak[r.id]).map(r=>r.id));
+  startQuiz({items,timed:true,title,exit:()=>setTab('weak'),onFinish:res=>{
+    const pct=Math.round(res.ok/res.total*100), clear=!res.timeUp&&res.ok>=need;
+    const out=[...was].filter(id=>!weak[id]).length;
+    let note=`${out?`${out}語が苦手から外れました。`:''}`, next=null, nextLabel='';
+    if(si>=0&&round===wprog.round){
+      if(clear){ wprog.cleared[si]=Math.max(wprog.cleared[si]||0,pct); saveWprog();
+        const stg=weakStages();
+        if(stg.every((_,i)=>wprog.cleared[i]!==undefined)){
+          nextWround();
+          note+=wprog.ids.length?`${round}周目クリア！ ${wprog.round}周目（復習${wprog.rev.length}語を含む${wprog.ids.length}語）が始まります。`:`${round}周目クリア！ 苦手な語はもうありません。`;
+          next=()=>setTab('weak'); nextLabel=wprog.ids.length?`${wprog.round}周目へ`:'苦手ステージに戻る';
+        } else { next=()=>{setTab('weak');openWeakSheet(si+1);}; nextLabel='次のステージへ'; }
+      } else note+=res.timeUp?'時間切れ。1問2.5秒のペースを目指しましょう。':(need===res.total?'苦手が10語を切ったので全問正解でクリアです。':`合格ラインは${need}問です。`);
+    }
+    if(!next){ next=()=>setTab('weak'); nextLabel='苦手ステージに戻る'; }
+    showResult(res,{title,clear:si>=0?clear:undefined,note:note+`残りの苦手は${weakItems().length}語です。`,again:()=>runWeak(si>=0&&weakStages()[si]?wPick(weakStages()[si]):shuffle(items.slice()),title,si),exit:()=>setTab('weak'),next,nextLabel});
   }});
 }
 
@@ -647,7 +785,7 @@ function drawCard(){
 }
 function cardGo(ok){
   const fc=$('#fc'); if(!fc||fc.dataset.gone) return; fc.dataset.gone=1;
-  mark(deck[di],ok);
+  mark(deck[di],ok,'card');
   fc.style.transition='transform .28s ease-in,opacity .28s';fc.style.transform=`translateX(${ok?420:-420}px) rotate(${ok?18:-18}deg)`;fc.style.opacity=0;
   setTimeout(()=>{di++;drawCard();},230);
 }
@@ -766,7 +904,7 @@ setTab('home');
 const SB_URL='https://vjragitztbvjctakkojv.supabase.co';
 const SB_KEY='sb_publishable_8uFxzZW5H216HNsNex7C4w_8JkK9j-0';
 const DOMAIN='users.kobun315.app';            // ID を Supabase Auth 用のメール形式に変換するためのダミードメイン
-const KEYS=['k315_known','k315_act','k315_step','k315_cfg'];
+const KEYS=['k315_known','k315_act','k315_step','k315_cfg','k315_weak','k315_wprog'];
 const OWNER='k315_owner', STAMP='k315_stamp'; // この端末の記録の持ち主と最終更新時刻
 const authEl=$('#auth'), form=$('#authForm'), idIn=$('#authId'), pwIn=$('#authPw'), errEl=$('#authErr'), btn=$('#authBtn');
 const ls=localStorage;
@@ -794,6 +932,11 @@ function merge(a,b){ // この端末で初めてログインしたとき、端�
       c[r]={};const cx=(x.cleared||{})[r]||{},cy=(y.cleared||{})[r]||{};
       for(const s of new Set([...Object.keys(cx),...Object.keys(cy)])) c[r][s]=Math.max(cx[s]??0,cy[s]??0);}
     o.k315_step={round:Math.max(x.round||1,y.round||1),cleared:c};}
+  if(a.k315_weak||b.k315_weak){const x=a.k315_weak||{},y=b.k315_weak||{},w={...y};
+    for(const k in x) w[k]=Math.max(w[k]||0,x[k]); o.k315_weak=w;}
+  if(a.k315_wprog||b.k315_wprog){const x=a.k315_wprog||{round:1,cleared:{}},y=b.k315_wprog||{round:1,cleared:{}};
+    const rx=x.round||1,ry=y.round||1;
+    o.k315_wprog=rx!==ry?(rx>ry?x:y):(Object.keys(x.cleared||{}).length>=Object.keys(y.cleared||{}).length?x:y);}
   return o;
 }
 function applyState(){ // メインスクリプトの状態を読み直して再描画
@@ -801,6 +944,8 @@ function applyState(){ // メインスクリプトの状態を読み直して再
   act=LS.get('k315_act',{days:[],date:'',n:0});
   prog=LS.get('k315_step',{round:1,cleared:{}}); viewRound=prog.round;
   Object.assign(cfg,LS.get('k315_cfg',{}));
+  weak=LS.get('k315_weak',{});
+  wprog=Object.assign({round:1,ids:[],rev:[],cleared:{}},LS.get('k315_wprog',{}));
   if(!app.classList.contains('focus')) setTab(tab);
 }
 async function push(){
