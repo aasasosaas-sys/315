@@ -397,12 +397,17 @@ function streak(){
 /* 苦手：テストで間違える／カードで「まだ」→苦手に入る。テストで2回正解すると卒業 */
 const WEAK_LV=2;
 let weak=LS.get('k315_weak',{});
-const saveWeak=()=>LS.set('k315_weak',weak);
+let weakTs=LS.get('k315_weakts',{}); // 語ごとの最終変更時刻。端末間で新しい方を採用するため
+const saveWeak=()=>{LS.set('k315_weakts',weakTs);LS.set('k315_weak',weak);};
 function weakHit(r,ok,src){
   const v=weak[r.id]||0;
   if(!ok) weak[r.id]=src==='card'?Math.max(v,1):WEAK_LV;
   else if(v&&src==='quiz'){ if(v<=1) delete weak[r.id]; else weak[r.id]=v-1; }
-  else return; saveWeak();
+  else return; weakTs[r.id]=Date.now(); saveWeak();
+}
+function weakAddUnanswered(list){ // 時間切れで解けなかった語も苦手に入れる
+  if(!list.length) return; const now=Date.now();
+  for(const r of list){ weak[r.id]=Math.max(weak[r.id]||0,1); weakTs[r.id]=now; } saveWeak();
 }
 function mark(r,ok,src){ if(ok) known.add(r.id); else known.delete(r.id); LS.set('k315_known',[...known]); weakHit(r,ok,src||'quiz'); logStudy(); }
 function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1800); }
@@ -630,7 +635,7 @@ function renderWeak(){
     $('#wAll').onclick=()=>runWeak(shuffle(w.slice()).slice(0,40),'苦手 全部',-1);
     $('#wCard').onclick=()=>startCards(w,{title:'苦手カード',shuffle:true,forward:true,exit:()=>setTab('weak'),next:()=>runWeak(shuffle(weakItems()).slice(0,40),'苦手 全部',-1),nextLabel:'テストに挑戦'});
   }
-  $('#wClr').onclick=()=>{ if(confirm('苦手リストと周回をリセットしますか？')){weak={};saveWeak();wprog={round:1,ids:[],rev:[],cleared:{}};saveWprog();renderWeak();} };
+  $('#wClr').onclick=()=>{ if(confirm('苦手リストと周回をリセットしますか？')){{const now=Date.now();for(const id in weak) weakTs[id]=now;} weak={};saveWeak();wprog={round:1,ids:[],rev:[],cleared:{}};saveWprog();renderWeak();} };
   const cur=$('.node.current'); if(cur&&done) setTimeout(()=>cur.scrollIntoView({block:'center',behavior:'smooth'}),60);
 }
 function openWeakSheet(i){
@@ -861,6 +866,7 @@ document.addEventListener('keydown',e=>{
 });
 function endQuiz(){
   stopTimer(); const q=quiz; quiz=null;
+  if(q.timeUp) weakAddUnanswered(q.items.slice(q.i+(q.locked?1:0)));
   q.onFinish({ok:q.ok,total:q.items.length,wrong:q.wrong,timeUp:q.timeUp,unanswered:q.items.slice(q.i+(q.timeUp&&q.locked?1:0)),usedSec:Math.round((q.total-Math.max(0,q.left))/1000),timed:q.timed,maxCombo:q.maxCombo});
 }
 function showResult(res,o){
@@ -904,7 +910,7 @@ setTab('home');
 const SB_URL='https://vjragitztbvjctakkojv.supabase.co';
 const SB_KEY='sb_publishable_8uFxzZW5H216HNsNex7C4w_8JkK9j-0';
 const DOMAIN='users.kobun315.app';            // ID を Supabase Auth 用のメール形式に変換するためのダミードメイン
-const KEYS=['k315_known','k315_act','k315_step','k315_cfg','k315_weak','k315_wprog'];
+const KEYS=['k315_known','k315_act','k315_step','k315_cfg','k315_weak','k315_weakts','k315_wprog'];
 const OWNER='k315_owner', STAMP='k315_stamp'; // この端末の記録の持ち主と最終更新時刻
 const authEl=$('#auth'), form=$('#authForm'), idIn=$('#authId'), pwIn=$('#authPw'), errEl=$('#authErr'), btn=$('#authBtn');
 const ls=localStorage;
@@ -921,6 +927,20 @@ const idOf=u=>(u?.email||'').split('@')[0];
 const readLocal=()=>{const d={};for(const k of KEYS){const v=ls.getItem(k);if(v!=null)try{d[k]=JSON.parse(v)}catch(e){}}return d;};
 const writeLocal=d=>{for(const k of KEYS){ if(d[k]===undefined) ls.removeItem(k); else ls.setItem(k,JSON.stringify(d[k])); }};
 const clearLocal=()=>{for(const k of [...KEYS,OWNER,STAMP]) ls.removeItem(k);};
+/* 苦手は語ごとに新しい方を採用。苦手の記録を持たない古い版のデータで消えないようにする */
+function combineWeak(o,a,b){ // a=この端末, b=クラウド。結果を o に書く
+  const wa=a.k315_weak||{},wb=b.k315_weak||{},ta=a.k315_weakts||{},tb=b.k315_weakts||{},w={},t={};
+  for(const id of new Set([...Object.keys(wa),...Object.keys(wb),...Object.keys(ta),...Object.keys(tb)])){
+    const x=ta[id]||0,y=tb[id]||0;
+    const lv=x>y?wa[id]:y>x?wb[id]:Math.max(wa[id]||0,wb[id]||0);
+    if(lv) w[id]=lv; if(x||y) t[id]=Math.max(x,y);
+  }
+  o.k315_weak=w; o.k315_weakts=t;
+  const pa=a.k315_wprog,pb=b.k315_wprog;
+  if(pa||pb){ const x=pa||{round:1,cleared:{}},y=pb||{round:1,cleared:{}},rx=x.round||1,ry=y.round||1;
+    o.k315_wprog=rx!==ry?(rx>ry?x:y):(Object.keys(x.cleared||{}).length>=Object.keys(y.cleared||{}).length?x:y); }
+  return o;
+}
 function merge(a,b){ // この端末で初めてログインしたとき、端末の記録とクラウドの記録を合わせる
   const o={...b,...a};
   o.k315_known=[...new Set([...(a.k315_known||[]),...(b.k315_known||[])])];
@@ -932,11 +952,7 @@ function merge(a,b){ // この端末で初めてログインしたとき、端�
       c[r]={};const cx=(x.cleared||{})[r]||{},cy=(y.cleared||{})[r]||{};
       for(const s of new Set([...Object.keys(cx),...Object.keys(cy)])) c[r][s]=Math.max(cx[s]??0,cy[s]??0);}
     o.k315_step={round:Math.max(x.round||1,y.round||1),cleared:c};}
-  if(a.k315_weak||b.k315_weak){const x=a.k315_weak||{},y=b.k315_weak||{},w={...y};
-    for(const k in x) w[k]=Math.max(w[k]||0,x[k]); o.k315_weak=w;}
-  if(a.k315_wprog||b.k315_wprog){const x=a.k315_wprog||{round:1,cleared:{}},y=b.k315_wprog||{round:1,cleared:{}};
-    const rx=x.round||1,ry=y.round||1;
-    o.k315_wprog=rx!==ry?(rx>ry?x:y):(Object.keys(x.cleared||{}).length>=Object.keys(y.cleared||{}).length?x:y);}
+  combineWeak(o,a,b);
   return o;
 }
 function applyState(){ // メインスクリプトの状態を読み直して再描画
@@ -944,13 +960,22 @@ function applyState(){ // メインスクリプトの状態を読み直して再
   act=LS.get('k315_act',{days:[],date:'',n:0});
   prog=LS.get('k315_step',{round:1,cleared:{}}); viewRound=prog.round;
   Object.assign(cfg,LS.get('k315_cfg',{}));
-  weak=LS.get('k315_weak',{});
+  weak=LS.get('k315_weak',{}); weakTs=LS.get('k315_weakts',{});
   wprog=Object.assign({round:1,ids:[],rev:[],cleared:{}},LS.get('k315_wprog',{}));
   if(!app.classList.contains('focus')) setTab(tab);
 }
 async function push(){
   if(!user) return; clearTimeout(pushT); pushT=null; setSync('保存中…');
-  const {error}=await sb.from('k315_progress').upsert({user_id:user.id,data:readLocal(),updated_at:ls.getItem(STAMP)||new Date().toISOString()});
+  let d=readLocal();
+  const cur=await sb.from('k315_progress').select('data').eq('user_id',user.id).maybeSingle();
+  if(!cur.error&&cur.data&&cur.data.data){
+    const before=JSON.stringify([d.k315_weak||{},d.k315_wprog||null]);
+    d=combineWeak(d,d,cur.data.data);
+    if(JSON.stringify([d.k315_weak,d.k315_wprog||null])!==before){ origSet('k315_weak',d.k315_weak); origSet('k315_weakts',d.k315_weakts); if(d.k315_wprog) origSet('k315_wprog',d.k315_wprog);
+      weak=d.k315_weak; weakTs=d.k315_weakts; if(d.k315_wprog) wprog=Object.assign({round:1,ids:[],rev:[],cleared:{}},d.k315_wprog);
+      if(!app.classList.contains('focus')&&tab==='weak') setTab('weak'); }
+  }
+  const {error}=await sb.from('k315_progress').upsert({user_id:user.id,data:d,updated_at:ls.getItem(STAMP)||new Date().toISOString()});
   setSync(error?'未保存（オフライン）':'保存済み');
   if(error) pushT=setTimeout(push,30000);
 }
@@ -963,7 +988,7 @@ async function pull(){
   let needPush=false;
   if(!data) needPush=true;                                   // クラウドに記録なし → 端末の記録を保存
   else if(!mine){ writeLocal(merge(readLocal(),data.data)); ls.removeItem(STAMP); needPush=true; }
-  else if(!stamp||new Date(data.updated_at)>new Date(stamp)){ writeLocal(data.data); ls.setItem(STAMP,data.updated_at); } // クラウドの方が新しい
+  else if(!stamp||new Date(data.updated_at)>new Date(stamp)){ const loc=readLocal(); writeLocal(combineWeak({...data.data},loc,data.data)); ls.setItem(STAMP,data.updated_at); if(JSON.stringify(readLocal().k315_weak||{})!==JSON.stringify(data.data.k315_weak||{})) needPush=true; } // クラウドの方が新しい
   else if(new Date(data.updated_at)<new Date(stamp)) needPush=true; // 端末の方が新しい
   ls.setItem(OWNER,user.id);
   if(!ls.getItem(STAMP)) ls.setItem(STAMP,new Date().toISOString());
