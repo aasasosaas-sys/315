@@ -568,21 +568,22 @@ function runStage(i){
 
 /* --- 苦手ステージ（周回つき） ---
    周の始めに「その周の出題語」を固定する：今の苦手な語＋前の周で苦手から外れた語（復習）。
-   10語ずつのステージを順にクリアすると次の周へ。復習で正解し続けた語は次の周からは出ない。 */
-const WCHUNK=10;
+   最大20語ずつのステージを順にクリアすると次の周へ。復習で正解し続けた語は次の周からは出ない。 */
+const WCHUNK=20;
 const byOrder=ids=>{const s=new Set(ids);return DATA.filter(r=>s.has(r.id));};
 function weakItems(){ return DATA.filter(r=>weak[r.id]); }
 let wprog=Object.assign({round:1,ids:[],rev:[],cleared:{}},LS.get('k315_wprog',{}));
 const saveWprog=()=>LS.set('k315_wprog',wprog);
 // まだ1つもクリアしていない周には、新しく苦手になった語を足していく
 function syncWround(){
+  if(wprog.chunk!==WCHUNK){ wprog.cleared={}; wprog.chunk=WCHUNK; saveWprog(); } // ステージの区切り方が変わったらクリア記録を付け直す
   if(Object.keys(wprog.cleared).length) return;
   const have=new Set(wprog.ids), add=weakItems().filter(r=>!have.has(r.id)).map(r=>r.id);
   if(add.length){ wprog.ids=byOrder([...wprog.ids,...add]).map(r=>r.id); saveWprog(); }
 }
 const WCH=['第一章 最重要語','第二章 重要語','敬語の章','慣用句の章'];
 const wChap=r=>{const g=gmap[r.g]; if(g.head.t==='慣') return 3; return g.pos<=163.5?0:g.pos<=289.5?1:2;};
-// ステージ表：章ごとに10語ずつ → 章末テスト（2ステージ以上の章）→ 最後に総まとめ
+// ステージ表：章ごとに最大20語ずつ（均等に分ける） → 章末テスト（2ステージ以上の章）→ 最後に総まとめ
 function weakStages(){
   const w=byOrder(wprog.ids),out=[]; let used=0;
   WCH.forEach((name,c)=>{ const cw=w.filter(r=>wChap(r)===c); if(!cw.length) return; used++;
@@ -617,7 +618,7 @@ function renderWeak(){
   }
   html+=`${w.length?`<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="wAll">${ICON.play}全部テスト ${Math.min(w.length,40)}問</button><button class="btn" id="wCard">${ICON.card}全部カード</button></div>`:''}
   <div class="wround"><span class="k">ROUND ${wprog.round}</span><b>苦手 ${wprog.round}周目</b><span class="uc num">${done}/${stg.length}クリア</span></div>
-  <div class="rnote">${wprog.round===1?'1周目：今の苦手な語を10語ずつ出題します。':`${wprog.round}周目：苦手な語＋前の周で外れた語<b>${rev.size}語</b>（復習）を出題します。`}クリア条件は1問2.5秒・${wStrict()?'<b>全問正解</b>（苦手が10語未満）':'8割正解（苦手が10語を切ると全問正解）'}。${pending?`<br>この周を始めた後に苦手になった<b>${pending}語</b>は次の周に入ります。`:''}苦手が0語になるまで周が続きます。</div>`;
+  <div class="rnote">${wprog.round===1?'1周目：今の苦手な語を章ごとに最大20語ずつ出題します。':`${wprog.round}周目：苦手な語＋前の周で外れた語<b>${rev.size}語</b>（復習）を出題します。`}クリア条件は1問2.5秒・${wStrict()?'<b>全問正解</b>（苦手が10語未満）':'8割正解（苦手が10語を切ると全問正解）'}。${pending?`<br>この周を始めた後に苦手になった<b>${pending}語</b>は次の周に入ります。`:''}苦手が0語になるまで周が続きます。</div>`;
   let lastG='',k=0;
   stg.forEach((S,i)=>{ const it=S.items;
     if(S.grp!==lastG){ const inG=stg.filter(x=>x.grp===S.grp),dn=inG.filter(x=>wprog.cleared[stg.indexOf(x)]!==undefined).length;
