@@ -198,13 +198,14 @@ body.hell .node.locked .nb{background:#3a1511;color:#a87a6c;box-shadow:0 6px 0 #
 body.hell .node .nl{text-shadow:0 1px 3px #000}
 .onimap .unit{position:relative;z-index:2}
 .lava{position:absolute;left:0;top:0;z-index:0;pointer-events:none;overflow:visible}
-.lava .flow{animation:lavaflow 2.4s linear infinite}
-.lava .flow2{animation:lavaflow 4.2s linear infinite}
-@keyframes lavaflow{to{stroke-dashoffset:-120}}
 .lava .glow{animation:lavaglow 2.2s ease-in-out infinite alternate}
 @keyframes lavaglow{from{opacity:.35}to{opacity:.7}}
-.lava .bub{transform-box:fill-box;transform-origin:center;animation:bubup 1.5s ease-out forwards}
-@keyframes bubup{0%{transform:scale(0);opacity:.9}70%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}
+.lava .bub{transform-box:fill-box;transform-origin:center;animation:bubup 1.4s ease-in forwards}
+.lava .flash{transform-box:fill-box;transform-origin:center;animation:bubflash .35s ease-out forwards}
+@keyframes bubflash{from{transform:scale(.9);opacity:1}to{transform:scale(1.6);opacity:0}}
+.lava .drop{animation:bubdrop .6s ease-out forwards}
+@keyframes bubdrop{from{transform:none;opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes bubup{0%{transform:scale(0);opacity:0}15%{opacity:1}85%{transform:scale(1)}100%{transform:scale(1.12)}}
 .lava .ring{transform-box:fill-box;transform-origin:center;animation:bubpop .5s ease-out forwards}
 @keyframes bubpop{from{transform:scale(.6);opacity:.9}to{transform:scale(2.2);opacity:0}}
 .onihint{font-size:12.5px;color:var(--sub);margin:10px 2px 0;line-height:1.7}
@@ -658,30 +659,58 @@ function releaseOnis(map){
     g.onclick=e=>{ e.stopPropagation(); if(g.dataset.go) return; g.dataset.go=1; g.classList.add('pop'); setTimeout(()=>fightOni(o),330); };
   }
 }
-/* 溶岩の川：ステージの間をうねって流れ、ときどき泡がぷくっと弾ける */
+/* 溶岩の川：冷えて黒くなった表面の割れ目から光る溶岩がのぞき、流れに沿って動く。ときどき泡が膨らんで弾ける */
+let LAVA_TEX=null;
+function lavaTextures(){ // 乱流ノイズから溶岩の模様を作り、PNGにしておく（1回だけ）
+  if(LAVA_TEX) return LAVA_TEX;
+  const mk=(seed,freq,T)=>new Promise(res=>{
+    const sv=`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="turbulence" baseFrequency="${freq}" numOctaves="4" seed="${seed}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="${T[0]}"/><feFuncG type="table" tableValues="${T[1]}"/><feFuncB type="table" tableValues="${T[2]}"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer></filter><rect width="256" height="256" filter="url(#f)"/></svg>`;
+    const im=new Image(); im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,0,0);res(c.toDataURL());}catch(e){res(null);}}; im.onerror=()=>res(null);
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sv); });
+  return LAVA_TEX=Promise.all([
+    mk(7,'0.016 0.028',['1 .97 .62 .26 .12 .08 .06 .05 .05 .05','.92 .5 .14 .04 .02 .02 .02 .02 .02 .02','.45 .06 0 0 0 0 0 0 0 0']),
+    mk(3,'0.026 0.045',['1 .55 .08 0 0 0 0 0','.75 .18 0 0 0 0 0 0','.25 0 0 0 0 0 0 0'])]);
+}
 function pourLava(map){
   const W=map.clientWidth,H=map.clientHeight, NS='http://www.w3.org/2000/svg';
   const sv=document.createElementNS(NS,'svg'); sv.setAttribute('class','lava'); sv.setAttribute('width',W); sv.setAttribute('height',H); sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
   let d=`M${W*.5} 0`; const amp=W*.36, step=36;
   for(let y=step;y<=H+step;y+=step){ const x=W*.5+Math.sin(y/190)*amp*.85+Math.sin(y/67)*amp*.15; d+=` L${x.toFixed(1)} ${y}`; }
-  sv.innerHTML=`<defs><linearGradient id="lavaG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a1205"/><stop offset=".3" stop-color="#e2430f"/><stop offset=".5" stop-color="#ff8a1e"/><stop offset=".7" stop-color="#e2430f"/><stop offset="1" stop-color="#7a1205"/></linearGradient>
-    <filter id="lavaB" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-    <path d="${d}" fill="none" stroke="#ff4a10" stroke-width="70" class="glow" filter="url(#lavaB)" stroke-linecap="round"/>
-    <path d="${d}" fill="none" stroke="#1c0503" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${d}" fill="none" stroke="#b8260b" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${d}" fill="none" stroke="#ff6a1a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="70 50" class="flow2" opacity=".75"/>
-    <path d="${d}" fill="none" stroke="#ffc94a" stroke-width="7" stroke-linecap="round" stroke-dasharray="26 94" class="flow" opacity=".85"/>
-    <path d="${d}" fill="none" stroke="#fff1b0" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="8 112" class="flow" opacity=".9"/>
+  sv.innerHTML=`<defs>
+    <mask id="lavaM"><path d="${d}" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></mask>
+    <filter id="lavaRock" x="-10%" y="-2%" width="120%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="12"/></filter>
+    <filter id="lavaB" x="-30%" y="-3%" width="160%" height="106%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="lavaC" x="-30%" y="-3%" width="160%" height="106%"><feGaussianBlur stdDeviation="5"/></filter>
+    <radialGradient id="bubG" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffdf8a"/><stop offset=".25" stop-color="#e0531a"/><stop offset=".75" stop-color="#5a1206"/><stop offset="1" stop-color="#ff9a3a"/></radialGradient></defs>
+    <path d="${d}" fill="none" stroke="#ff4a10" stroke-width="84" class="glow" filter="url(#lavaB)"/>
+    <path d="${d}" fill="none" stroke="#2e0f09" stroke-width="60" stroke-linecap="round" filter="url(#lavaRock)"/>
+    <path d="${d}" fill="none" stroke="#130403" stroke-width="50" stroke-linecap="round" filter="url(#lavaRock)"/>
+    <g mask="url(#lavaM)" class="lavabed"><path d="${d}" fill="none" stroke="#a8260b" stroke-width="46" stroke-linecap="round"/></g>
+    <path d="${d}" fill="none" stroke="#ff5a14" stroke-width="14" opacity=".28" filter="url(#lavaC)" class="glow"/>
     <g class="bubs"></g>`;
   map.prepend(sv);
-  const path=sv.querySelectorAll('path')[2], len=path.getTotalLength(), bubs=sv.querySelector('.bubs');
+  // 模様ができたら流れる溶岩に差し替える（できない端末では赤い川のまま）
+  lavaTextures().then(([t1,t2])=>{ if(!t1||!sv.isConnected) return;
+    const defs=sv.querySelector('defs');
+    defs.insertAdjacentHTML('beforeend',`<pattern id="lavaP1" patternUnits="userSpaceOnUse" width="256" height="256"><image href="${t1}" width="256" height="256"/><animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 256" dur="14s" repeatCount="indefinite"/></pattern>`+(t2?`<pattern id="lavaP2" patternUnits="userSpaceOnUse" width="256" height="256"><image href="${t2}" width="256" height="256"/><animateTransform attributeName="patternTransform" type="translate" from="30 0" to="30 256" dur="9s" repeatCount="indefinite"/></pattern>`:''));
+    sv.querySelector('.lavabed').innerHTML=`<rect width="${W}" height="${H}" fill="url(#lavaP1)"/>`+(t2?`<rect width="${W}" height="${H}" fill="url(#lavaP2)" style="mix-blend-mode:screen" opacity=".55"/>`:'');
+  });
+  const path=sv.querySelectorAll('path')[0], len=path.getTotalLength(), bubs=sv.querySelector('.bubs');
+  const el=(n,at)=>{const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);return e;};
   const bubble=()=>{ if(!sv.isConnected) return;
     const vis=map.getBoundingClientRect(), top=Math.max(0,-vis.top), bot=Math.min(H,window.innerHeight-vis.top);
     for(let k=0;k<6;k++){ const pt=path.getPointAtLength(Math.random()*len); if(pt.y<top-40||pt.y>bot+40) continue;
-      const r=3+Math.random()*5, x=pt.x+(Math.random()*2-1)*12, y=pt.y+(Math.random()*2-1)*6;
-      const c=document.createElementNS(NS,'circle'); c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',r); c.setAttribute('fill','#ffb340'); c.setAttribute('stroke','#fff0a8'); c.setAttribute('stroke-width','1'); c.setAttribute('class','bub');
-      bubs.appendChild(c);
-      setTimeout(()=>{ c.remove(); const g=document.createElementNS(NS,'circle'); g.setAttribute('cx',x); g.setAttribute('cy',y); g.setAttribute('r',r); g.setAttribute('fill','none'); g.setAttribute('stroke','#ffd76a'); g.setAttribute('stroke-width','1.6'); g.setAttribute('class','ring'); bubs.appendChild(g); setTimeout(()=>g.remove(),520); },1350);
+      const r=6+Math.random()*7, x=pt.x+(Math.random()*2-1)*11, y=pt.y+(Math.random()*2-1)*6;
+      // 膨らむ泡：暗い膜の縁が光る
+      const g=el('g',{class:'bub'}); g.append(el('circle',{cx:x+r*.15,cy:y+r*.25,r:r*1.05,fill:'#000',opacity:.35}),el('circle',{cx:x,cy:y,r:r,fill:'url(#bubG)',stroke:'#ffb347','stroke-width':1.2}),el('ellipse',{cx:x-r*.32,cy:y-r*.38,rx:r*.3,ry:r*.18,fill:'#fff3c4',opacity:.75}));
+      bubs.appendChild(g);
+      setTimeout(()=>{ g.remove();
+        bubs.appendChild(el('circle',{cx:x,cy:y,r:r,fill:'#ffd76a',class:'flash'}));
+        bubs.appendChild(el('circle',{cx:x,cy:y,r:r,fill:'none',stroke:'#ffcf5a','stroke-width':1.6,class:'ring'}));
+        for(let j=0;j<6;j++){ const a=Math.random()*Math.PI*2, dist=r*1.4+Math.random()*r*1.8;
+          const dp=el('circle',{cx:x,cy:y,r:1.2+Math.random()*1.8,fill:'#ffb347',class:'drop'}); dp.style.setProperty('--dx',Math.cos(a)*dist+'px'); dp.style.setProperty('--dy',Math.sin(a)*dist+'px'); bubs.appendChild(dp); }
+        setTimeout(()=>bubs.querySelectorAll('.flash,.ring,.drop').forEach(e=>{if(!e._t){e._t=1;setTimeout(()=>e.remove(),700);}}),10);
+      },1350);
       break; }
     setTimeout(bubble,250+Math.random()*650); };
   bubble();
