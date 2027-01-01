@@ -545,7 +545,7 @@ function setTab(t){
 }
 function focusMode(){ document.body.classList.remove('hell'); stopTimer(); app.classList.add('focus'); $('#tabbar').hidden=true; window.scrollTo(0,0); }
 $$('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-const ONI_ROUND=4; // 3周目の総まとめをクリアすると prog.round が4になる
+const ONI_ROUND=3; // 3周目に進んだ時点で解放（2周目の総まとめをクリアすると prog.round が3になる。すでに3周目以降の人もすぐ解放）
 const oniOpen=()=>prog.round>=ONI_ROUND;
 function drawTabs(){ const t=$('.tab[data-tab="oni"]'); t.hidden=!oniOpen(); $('#tabbar .in').style.gridTemplateColumns=`repeat(${$$('.tab').filter(b=>!b.hidden).length},1fr)`; }
 function ringSVG(p,size,stroke,color,track){
@@ -764,7 +764,7 @@ function renderStep(){
   const r=viewRound,c=clearedOf(r),ni=nextStageIndex(r);
   let html=`<div class="lh"><div class="grow"><div class="eyebrow">STEP UP</div><h1>ステップアップ</h1></div></div>
   <div class="rounds">${Array.from({length:prog.round},(_,i)=>`<button class="chip${i+1===r?' on':''}" data-r="${i+1}">${i+1}周目</button>`).join('')}</div>
-  <div class="rnote">${r===1?'1周目は<b>見出し語だけ</b>を出題。総まとめテストをクリアすると2周目（関連語・類義語・反対語・言い換えも出題）が始まります。':`${r}周目は<b>見出し語＋関連語・同義語・反対語・類義語・言い換え</b>を出題します。`}<br>クリア条件：1問2.5秒の制限時間内に全問答えて、8割以上正解。${oniOpen()?'':'<br><b>3周目</b>の総まとめテストをクリアすると<b>鬼ステップアップ</b>が解放されます。'}</div>`;
+  <div class="rnote">${r===1?'1周目は<b>見出し語だけ</b>を出題。総まとめテストをクリアすると2周目（関連語・類義語・反対語・言い換えも出題）が始まります。':`${r}周目は<b>見出し語＋関連語・同義語・反対語・類義語・言い換え</b>を出題します。`}<br>クリア条件：1問2.5秒の制限時間内に全問答えて、8割以上正解。${oniOpen()?'':'<br><b>3周目</b>に進むと<b>鬼ステップアップ</b>が解放されます。'}</div>`;
   let lastG='',k=0;
   STAGES.forEach((st,i)=>{
     if(st.grp!==lastG){
