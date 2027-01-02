@@ -197,6 +197,8 @@ body.hell .tabbar{background:color-mix(in srgb,#1d0705 92%,transparent);border-t
 body.hell .unit{background:linear-gradient(135deg,#4a0f0a,#2a0806);box-shadow:0 0 0 1px #6b1f15 inset,0 6px 18px rgba(255,60,10,.15)}
 body.hell .node.locked .nb{background:#3a1511;color:#a87a6c;box-shadow:0 6px 0 #1e0907}
 body.hell .node .nl{text-shadow:0 1px 3px #000}
+.onimap .nl{text-shadow:0 0 3px #120302,0 0 6px #120302,0 0 10px #120302,0 1px 2px #120302}
+.onimap .node.locked .nl{opacity:.85}
 .onimap .unit{position:relative;z-index:2}
 .lava{position:absolute;left:0;top:0;z-index:0;pointer-events:none;overflow:visible}
 .lava .glow{animation:lavaglow 2.2s ease-in-out infinite alternate}
@@ -745,7 +747,133 @@ function lavaTextures(){ // 乱流ノイズから溶岩の模様を作り、PNG�
     mk(7,'0.016 0.028',['1 .97 .62 .26 .12 .08 .06 .05 .05 .05','.92 .5 .14 .04 .02 .02 .02 .02 .02 .02','.45 .06 0 0 0 0 0 0 0 0']),
     mk(3,'0.026 0.045',['1 .55 .08 0 0 0 0 0','.75 .18 0 0 0 0 0 0','.25 0 0 0 0 0 0 0'])]);
 }
-function pourLava(map){
+/* 溶岩（WebGL）：1画素ごとに温度と凹凸を計算する。冷えて固まった岩の板が流れに乗って動き、割れ目から高温の中身が光る。
+   画面に見えている範囲だけ描く。WebGL2が使えない端末では pourLavaSVG（以前の溶岩）になる */
+const LAVA_FS=`#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uO,uR; uniform float uS,uT,uW; uniform sampler2D uL; uniform vec4 uB[5]; out vec4 o;
+const float HW=33.;
+uint hu(uvec2 q){ q*=uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; return n^(n>>15); }
+float h1(vec2 p){ return float(hu(uvec2(ivec2(floor(p))+ivec2(70000)))&0xffffffu)/16777215.; }
+vec2 h2(vec2 p){ uint n=hu(uvec2(ivec2(p)+ivec2(70000))); return vec2(float(n&0xffffu),float((n*2654435769u)>>16))/65535.; }
+float ns(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p,int n){ float a=.5,s=0.,w=0.; for(int i=0;i<n;i++){ s+=a*ns(p); w+=a; p=mat2(1.6,1.2,-1.2,1.6)*p+17.3; a*=.5; } return s/w; }
+/* x:板の端までの距離 y:板ごとの乱数 */
+vec2 vor(vec2 p){ vec2 n=floor(p),f=p-n,mg,mr; float d=9.,id=0.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j),q=h2(n+g); vec2 r=g+.12+.76*q-f; float e=dot(r,r); if(e<d){d=e;mr=r;mg=g;id=q.x;} }
+  d=9.; for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ vec2 g=mg+vec2(i,j),r=g+.12+.76*h2(n+g)-f; if(dot(mr-r,mr-r)>1e-5) d=min(d,dot(.5*(mr+r),normalize(r-mr))); }
+  return vec2(d,id); }
+float cx(float y){ float a=uW*.36; return uW*.5+sin(y/190.)*a*.85+sin(y/67.)*a*.15; }
+float dcx(float y){ float a=uW*.36; return cos(y/190.)*a*.85/190.+cos(y/67.)*a*.15/67.; }
+float arc(float y){ float k=max(y,0.)/8.; int i=int(k); return mix(texelFetch(uL,ivec2(i%1024,i/1024),0).r,texelFetch(uL,ivec2((i+1)%1024,(i+1)/1024),0).r,fract(k)); }
+vec3 heat(float t){ t=max(t,0.); return vec3(1.,.115,.010)*pow(t,1.7)*1.5+vec3(1.,.36,.035)*pow(t,3.4)*1.9+vec3(1.,.72,.26)*pow(t,8.)*1.5; }
+/* x:高さ y:温度 */
+vec2 lava(vec2 q,float u){
+  float sh=uT*.045; vec2 w=vec2(fb(q*.05+vec2(sh,3.),3),fb(q*.05+vec2(9.,-sh),3))-.5; vec2 p=q+w*34.+(vec2(ns(q*.33),ns(q*.33+50.))-.5)*5.;
+  float e=abs(u)/HW, big=fb(q*.017+vec2(4.,sh*.5),3);
+  vec2 A=vor(p*vec2(.046,.034)), B=vor(p*vec2(.125,.10)+31.);
+  float open=smoothstep(.53,.70,big+.07*(1.-e)), live=smoothstep(.30,.62,fb(q*.034+vec2(60.,-sh),3)+.22*open), wd=mix(.012,.16,open)*(.45+1.1*ns(q*.15+5.));
+  float c1=exp(-pow(A.x/(wd+.030),1.15)*1.25)*mix(.34,1.,live), c2=exp(-B.x/.030)*smoothstep(.46,.66,fb(q*.045+70.,2)+open*.22)*.72;
+  float shear=smoothstep(.78,1.,e)*(.25+.75*ns(vec2(q.x*.3,q.y*.045)))*(.5+.5*live), fine=fb(q*.30+w*6.,4);
+  float skin=smoothstep(.42,.62,fb(vec2(p.x*.16,p.y*.07)+80.,4));             /* 溶けた所に張りかけた黒い膜 */
+  float t=max(max(c1*(1.-.50*skin*open),c2),shear*.60);
+  t=t*(.90+.14*sin(uT*1.1+big*30.))*(.72+.5*fine);
+  float ra=p.y*.62+pow(abs(u),1.7)*.10+w.x*26.+A.y*40., rope=pow(abs(sin(ra)),.6)*smoothstep(.35,.6,ns(q*.06+20.)+.2*A.y);
+  float hh=smoothstep(0.,.22,A.x)*(.60+.50*A.y)+smoothstep(0.,.12,B.x)*.16+rope*.20*smoothstep(.06,.22,A.x)+fine*.60+fb(q*.95,3)*.34;
+  return vec2(hh*(1.-.6*t),t); }
+void main(){
+  vec2 px=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y)/uS+uO; float y=px.y;
+  for(int i=0;i<4;i++){ float s=dcx(y); y+=.9*((px.x-cx(y))*s+(px.y-y))/(1.+s*s); }
+  vec2 d2=px-vec2(cx(y),y); float s=dcx(y), u=sign(px.x-cx(px.y))*length(d2); float au=abs(u);
+  if(au>120.){ o=vec4(0); return; }
+  float shore=HW+(fb(px*.075,3)-.5)*17.+(fb(px*.30+40.,3)-.5)*6.;
+  vec2 q=vec2(u,arc(y)-uT*11.); float gl=fb(vec2(q.y*.018,uT*.25),2);
+  vec3 col; float al;
+  if(au<shore+1.){
+    vec2 a=lava(q,u); const float E=.75; vec2 gx=lava(q+vec2(E,0),u+E), gy=lava(q+vec2(0,E),u);
+    /* 泡：膜が持ち上がって割れ、はじけると中の高温部が見える */
+    float ht=a.y; vec2 bn=vec2(0); float dome=0.;
+    for(int i=0;i<5;i++){ vec4 b=uB[i]; if(b.w<0.) continue; vec2 r=px-b.xy; float l=length(r); if(l>b.z*2.4) continue;
+      float wob=(fb(r*.11+b.z*9.,3)-.5), v=b.w-1.;
+      if(v<0.){ float R=b.z*smoothstep(0.,.9,b.w)*(1.+.9*wob)*(1.+.025*sin(uT*17.)), k=l/max(R,.5);
+        if(k<1.){ float z=sqrt(1.-k*k), m=smoothstep(1.,.80,k); vec2 sp2=r*(1.-.28*z)/(.5+.5*b.w); /* 引き伸ばされた膜：薄くなるほど中の赤が透ける */
+          float fi=fb(sp2*.33+b.z*5.,4), cr=exp(-abs(fi-.5)*mix(60.,16.,b.w*b.w))*(.30+.55*b.w);
+          ht=mix(ht,pow(b.w,3.)*.42*(.4+.6*z)+cr+.26*pow(k,5.),m); bn=r/R*1.25*m; dome=m; a.x=mix(a.x,z*1.1+fi*.5,m); }
+        else ht=max(ht,(.34+.25*b.w)*exp(-(k-1.)*7.)*b.w); }
+      else { float R=b.z*(1.+.35*v)*(1.+1.3*wob), k=l/R; /* 破裂：ちぎれた縁と、かき混ぜられた中身が冷えていく */
+        float churn=fb(r*.22+vec2(uT*.9,b.z),4), in_=1.-smoothstep(.62,1.02,k);
+        ht=mix(ht,(1.02-.55*v)*(.55+.75*churn),in_*(1.-smoothstep(.35,1.,v))); ht=max(ht,(1.-v)*.72*exp(-pow((k-1.)*6.,2.))*(.4+churn)); } }
+    vec2 t=normalize(vec2(s,1.)); vec2 gr=vec2(gx.x-a.x,gy.x-a.x)/E; gr*=1.-dome;
+    vec2 gw=gr.x*vec2(t.y,-t.x)+gr.y*t; vec3 n=normalize(vec3(-gw*3.6+bn*1.3,1.));
+    vec2 th=vec2(gx.y-a.y,gy.y-a.y); float side=clamp(length(th)*2.2,0.,1.);
+    float fn=fb(q*.8+9.,3); vec3 rock=mix(vec3(.010,.009,.010),vec3(.052,.046,.048),fn*fn+.22*a.x);
+    vec3 L=normalize(vec3(-.55,-.65,.62)); float df=max(dot(n,L),0.), sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),26.);
+    col=rock*(.25+2.2*df)+vec3(.60,.55,.56)*sp*.11*(1.-clamp(ht,0.,1.));
+    float near=smoothstep(.0,.55,ht); col+=vec3(.75,.075,.006)*(near*.10+side*.13+.010);
+    col+=heat(clamp(ht,0.,1.25));
+    float wall=smoothstep(shore-5.,shore,au); col*=1.-.72*wall; al=1.;
+    if(au>shore){ float k=au-shore; col=mix(col,vec3(.02,.008,.006),k); }
+  } else {
+    /* 岸：ごつごつした岩。溶岩に近いほど赤く照らされる */
+    float k=au-shore; float a0=fb(px*.14,5), ax=fb((px+vec2(1,0))*.14,5), ay=fb((px+vec2(0,1))*.14,5); vec2 out2=normalize(d2+1e-4);
+    vec3 n=normalize(vec3(-(ax-a0)*9.,-(ay-a0)*9.,1.)); float lit=max(dot(n,normalize(vec3(-out2,.32))),0.);
+    vec2 R=vor(px*.085+3.); vec3 rock=mix(vec3(.012,.008,.008),vec3(.050,.036,.033),a0)*(.55+.45*smoothstep(0.,.12,R.x));
+    float f=exp(-k*.085)*(.65+.7*gl); col=rock*(.45+.8*max(dot(n,normalize(vec3(-.5,-.6,.6))),0.))+vec3(1.,.27,.05)*(rock*22.)*lit*f*.30+vec3(.9,.10,.01)*exp(-k*.6)*.20;
+    float edge=17.+(fb(px*.06+80.,3)-.5)*26.; al=1.-smoothstep(edge-7.,edge+4.,k);
+  }
+  col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14); col=pow(clamp(col,0.,1.),vec3(1./2.2));
+  /* 周りへの照り返し（加算） */
+  float k=max(au-shore,0.); vec3 glow=vec3(1.,.20,.035)*(exp(-k*.05)*.26)*(.55+.9*gl)*(1.-smoothstep(60.,82.,k));
+  if(au>=shore+1.) o=vec4(col*al+glow*(1.-al*.75),al); else o=vec4(col,1.);
+}`;
+const SPARK_VS=`#version 300 es
+in vec4 a; in float h; uniform vec2 uO,uR; uniform float uS; out float v; void main(){ vec2 p=(a.xy-uO)*uS/uR*2.-1.; gl_Position=vec4(p.x,-p.y,0,1); gl_PointSize=a.z*uS; v=h; }`;
+const SPARK_FS=`#version 300 es
+precision mediump float; in float v; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float c=1.-smoothstep(.20,.42,d), g=exp(-d*d*5.)*(1.-smoothstep(.7,1.,d)); vec3 k=mix(vec3(.9,.10,.01),vec3(1.,.80,.36),v); o=vec4(k*(c+g*.55)*min(1.,v*2.5),c*min(1.,v*2.5)*.6); }`;
+function pourLava(map){ try{ if(!pourLavaGL(map)) pourLavaSVG(map); }catch(e){ map.querySelectorAll('canvas.lava').forEach(c=>c.remove()); pourLavaSVG(map); } }
+function pourLavaGL(map){
+  const W=map.clientWidth,H=map.clientHeight, cv=document.createElement('canvas'); cv.className='lava';
+  const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'}); if(!gl) return false;
+  const prog=(vs,fs)=>{ const p=gl.createProgram(); for(const [t,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){ const s=gl.createShader(t); gl.shaderSource(s,src); gl.compileShader(s); gl.attachShader(p,s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); } gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)||'link'); return p; };
+  const P=prog(`#version 300 es
+in vec2 a; void main(){ gl_Position=vec4(a,0,1); }`,LAVA_FS), Q=prog(SPARK_VS,SPARK_FS), U={},V={};
+  for(const n of ['uO','uR','uS','uT','uW','uL','uB']) U[n]=gl.getUniformLocation(P,n); for(const n of ['uO','uR','uS']) V[n]=gl.getUniformLocation(Q,n);
+  const amp=W*.36, cx=y=>W*.5+Math.sin(y/190)*amp*.85+Math.sin(y/67)*amp*.15;
+  // 川に沿った長さの表（流れの速さを一定にするため）
+  const rows=Math.ceil((H/8+80)/1024), lut=new Float32Array(1024*rows); for(let i=1;i<lut.length;i++) lut[i]=lut[i-1]+Math.hypot(8,cx(i*8)-cx(i*8-8));
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1024,rows,0,gl.RED,gl.FLOAT,lut); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  const va=gl.createVertexArray(), vb=gl.createVertexArray(), b1=gl.createBuffer(), b2=gl.createBuffer(), N=90, buf=new Float32Array(N*5);
+  gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER,b1); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); let l=gl.getAttribLocation(P,'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+  gl.bindVertexArray(vb); gl.bindBuffer(gl.ARRAY_BUFFER,b2); gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW); l=gl.getAttribLocation(Q,'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,4,gl.FLOAT,false,20,0); l=gl.getAttribLocation(Q,'h'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,1,gl.FLOAT,false,20,16);
+  // 画面より少し大きいcanvasを、見えている所まで動かして使い回す
+  const PAD=160; let vh=0,CH=0,S=0,top=-1, scale=Math.min(1.5,window.devicePixelRatio||1);
+  const size=()=>{ vh=window.innerHeight; CH=Math.min(H,vh+PAD*2); S=scale; cv.width=Math.round(W*S); cv.height=Math.round(CH*S); cv.style.width=W+'px'; cv.style.height=CH+'px'; top=-1; };
+  const place=()=>{ const r=-map.getBoundingClientRect().top; if(top<0||r<top+30&&top>0||r+vh>top+CH-30&&top+CH<H){ top=Math.max(0,Math.min(H-CH,Math.round(r-PAD))); cv.style.transform=`translateY(${top}px)`; return true; } return false; };
+  const bubs=Array.from({length:5},()=>null), ub=new Float32Array(20), sparks=[]; const R=(a,b)=>a+Math.random()*(b-a);
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches, t0=performance.now(), base=Math.random()*400; let last=0,nextB=300,slow=0,frames=0,dead=false;
+  const step=(t,dt)=>{ const r=-map.getBoundingClientRect().top;
+    if(t>nextB){ nextB=t+R(260,900); const i=bubs.findIndex(b=>!b); if(i>=0){ const y=R(Math.max(0,r),Math.min(H,r+vh)), rad=R(6,13); bubs[i]={x:cx(y)+R(-15,15),y,r:rad,t,d:R(1300,2300)}; } }
+    bubs.forEach((b,i)=>{ if(!b) return; const a=(t-b.t)/b.d; b.y+=dt*.011; b.x+=(cx(b.y)-cx(b.y-dt*.011));
+      if(a>=1&&!b.pop){ b.pop=t; for(let k=0;k<10+b.r;k++){ const g=R(0,6.283),v=R(12,62); sparks.push({x:b.x,y:b.y,vx:Math.cos(g)*v,vy:Math.sin(g)*v,z:0,vz:R(40,130),s:R(1.2,3.2),h:1,f:R(.55,1)}); } }
+      if(b.pop&&t-b.pop>1000) bubs[i]=null; });
+    if(Math.random()<dt*.006){ const y=R(r,r+vh); if(y>0&&y<H) sparks.push({x:cx(y)+R(-28,28),y,vx:R(-7,7),vy:R(-16,-4),z:0,vz:R(8,20),s:R(1,2.1),h:1,f:R(.25,.5),e:1}); } // 舞い上がる火の粉
+    for(let i=sparks.length-1;i>=0;i--){ const p=sparks[i], s=dt/1000; p.x+=p.vx*s; p.y+=p.vy*s; p.z+=p.vz*s; if(p.e) p.vx+=R(-30,30)*s; else p.vz-=230*s; p.h-=p.f*s; if(p.h<=0||p.z<0) sparks.splice(i,1); } };
+  const draw=t=>{ gl.viewport(0,0,cv.width,cv.height); gl.disable(gl.BLEND); gl.useProgram(P); gl.bindVertexArray(va);
+    gl.uniform2f(U.uO,0,top); gl.uniform2f(U.uR,cv.width,cv.height); gl.uniform1f(U.uS,S); gl.uniform1f(U.uT,base+t/1000); gl.uniform1f(U.uW,W); gl.uniform1i(U.uL,0);
+    bubs.forEach((b,i)=>ub.set(b?[b.x,b.y,b.r,b.pop?1+Math.min(1,(t-b.pop)/1000):Math.min(.999,(t-b.t)/b.d)]:[0,0,0,-1],i*4)); gl.uniform4fv(U.uB,ub); gl.drawArrays(gl.TRIANGLES,0,3);
+    const n=Math.min(N,sparks.length); if(n){ for(let i=0;i<n;i++){ const p=sparks[i]; buf.set([p.x,p.y-p.z*.45,p.s*(1+p.z*.012)*2.6,0,p.h],i*5); }
+      gl.useProgram(Q); gl.bindVertexArray(vb); gl.bindBuffer(gl.ARRAY_BUFFER,b2); gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,n*5); gl.uniform2f(V.uO,0,top); gl.uniform2f(V.uR,cv.width,cv.height); gl.uniform1f(V.uS,S); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS,0,n); } };
+  const quit=()=>{ dead=true; const x=gl.getExtension('WEBGL_lose_context'); if(x) x.loseContext(); };
+  const loop=now=>{ if(dead) return; if(!cv.isConnected){ quit(); return; }
+    requestAnimationFrame(loop); if(window.innerHeight!==vh&&Math.abs(window.innerHeight-vh)>120) size();
+    const moved=place(), gap=now-last, t=now-t0; if(!moved&&(gap<31||(still&&frames>1))) return;
+    const dt=Math.min(100,gap); last=now; frames++; if(!still) step(t,dt); draw(t);
+    // 重い端末では解像度を下げる
+    if(frames>10&&gap<400){ slow=gap>52?slow+1:Math.max(0,slow-.5); if(slow>14&&scale>.6){ scale*=.75; slow=0; size(); } } };
+  cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(dead||!cv.isConnected) return; dead=true; cv.remove(); pourLavaSVG(map); });
+  size(); map.prepend(cv); last=performance.now(); requestAnimationFrame(loop); return true;
+}
+function pourLavaSVG(map){ // WebGL2が使えない端末用
   const W=map.clientWidth,H=map.clientHeight, NS='http://www.w3.org/2000/svg';
   const sv=document.createElementNS(NS,'svg'); sv.setAttribute('class','lava'); sv.setAttribute('width',W); sv.setAttribute('height',H); sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
   let d=`M${W*.5} 0`; const amp=W*.36, step=36;
