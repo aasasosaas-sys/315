@@ -411,9 +411,14 @@ body.lag .scold::after{content:"";position:absolute;inset:0;z-index:4;pointer-ev
 .auth .hint{font-size:12px;color:var(--sub);margin-top:6px}
 .auth .err{color:var(--ng);font-size:13px;min-height:1.4em;margin:12px 0 4px}
 .auth .btn:disabled{opacity:.6}
-.acct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:-2px 2px 10px}
+.acct{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:-2px 2px 10px}
 .acct b{color:var(--ink)}
-.acct .sync{flex:1}
+.acct .sync{flex:1;white-space:nowrap}
+.pwform label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 6px}
+.pwform input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:13px 14px;font:inherit;font-size:16px}
+.pwform input:focus{outline:2px solid var(--ai-2);outline-offset:1px}
+.pwform .err{color:var(--ng);font-size:13px;min-height:1.4em;margin:12px 0 4px}
+.pwform .btn:disabled{opacity:.6}
 .acct button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
 </style>
 
@@ -1468,10 +1473,39 @@ renderHome=function(){
   origHome();
   if(!user) return;
   const bar=document.createElement('div'); bar.className='acct';
-  bar.innerHTML=`<span>ID: <b>${esc(idOf(user))}</b></span><span class="sync" id="acctSync">${esc(syncState)}</span><button type="button" id="logout">ログアウト</button>`;
+  bar.innerHTML=`<span>ID: <b>${esc(idOf(user))}</b></span><span class="sync" id="acctSync">${esc(syncState)}</span><button type="button" id="chpw">パスワード変更</button><button type="button" id="logout">ログアウト</button>`;
   app.querySelector('.lh').after(bar);
-  $('#logout').onclick=logout;
+  $('#logout').onclick=logout; $('#chpw').onclick=openPwSheet;
 };
+function openPwSheet(){
+  const sc=document.createElement('div'); sc.className='scrim';
+  sc.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="パスワード変更"><div class="grab"></div><div class="k">ID: ${esc(idOf(user))}</div><h2>パスワード変更</h2>
+    <form class="pwform" novalidate><input type="text" autocomplete="username" value="${esc(idOf(user))}" hidden>
+    <label for="pwOld">今のパスワード</label><input id="pwOld" type="password" autocomplete="current-password">
+    <label for="pwNew">新しいパスワード（6文字以上）</label><input id="pwNew" type="password" autocomplete="new-password">
+    <label for="pwNew2">新しいパスワード（もう一度）</label><input id="pwNew2" type="password" autocomplete="new-password">
+    <div class="err" role="alert"></div><button class="btn pri" type="submit">変更する</button><button class="btn" type="button" id="pwX">キャンセル</button></form></div>`;
+  document.body.appendChild(sc);
+  const q=x=>sc.querySelector(x), err=q('.err'), go=q('[type=submit]'); let busy=false;
+  const close=()=>{ if(!busy) sc.remove(); }; sc.onclick=e=>{ if(e.target===sc) close(); }; q('#pwX').onclick=close; q('#pwOld').focus();
+  q('form').onsubmit=async e=>{
+    e.preventDefault(); if(busy) return;
+    const a=q('#pwOld').value, b=q('#pwNew').value, c=q('#pwNew2').value, bytes=new TextEncoder().encode(b).length;
+    const bad=!a?'今のパスワードを入れてください':b.length<6?'新しいパスワードは6文字以上にしてください':bytes>72?'新しいパスワードが長すぎます':b!==c?'新しいパスワードが2回で違っています':a===b?'今と違うパスワードにしてください':'';
+    err.textContent=bad; if(bad) return;
+    busy=true; go.disabled=true; go.textContent='変更中…';
+    const say=x=>/fetch|network/i.test(x.message)?'通信できませんでした。電波を確認してもう一度試してください':x.status===429?'試した回数が多すぎます。少し待ってからやり直してください':x.code==='same_password'?'今と違うパスワードにしてください':x.code==='weak_password'?'もっと推測されにくいパスワードにしてください':'エラー：'+x.message;
+    let m='';
+    try{ // 今のパスワードで本人か確かめてから変更する
+      const r=await sb.auth.signInWithPassword({email:user.email,password:a});
+      if(r.error) m=r.error.message==='Invalid login credentials'?'今のパスワードが違います':say(r.error);
+      else{ const u=await sb.auth.updateUser({password:b}); if(u.error) m=say(u.error); }
+    }catch(x){ m=say(x); }
+    busy=false; go.disabled=false; go.textContent='変更する';
+    if(m){ err.textContent=m; return; }
+    close(); toast('パスワードを変更しました');
+  };
+}
 async function logout(){
   if(!confirm('ログアウトしますか？\n（学習記録はクラウドに保存されています）')) return;
   if(pushT) await push();
